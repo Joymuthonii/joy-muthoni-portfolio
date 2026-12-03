@@ -524,6 +524,7 @@ if(matchMedia("(hover:hover) and (prefers-reduced-motion:no-preference)").matche
 
 /* contact */
 const cl=$("#clinks"),mbx=$("#mailbox");
+const FORM_ENDPOINT="https://formspree.io/f/xnpvanrn";
 function link(t,h){const a=document.createElement("a");a.className="btn";a.href=h;a.textContent=t;if(h.startsWith("http")){a.target="_blank";a.rel="noopener noreferrer"}cl.append(a)}
 if(CONFIG.email){const a=document.createElement("a");a.className="bigmail";a.href="mailto:"+CONFIG.email;a.textContent=CONFIG.email;mbx.append(a);
  const c=document.createElement("button");c.type="button";c.className="btn";c.textContent="Copy email";
@@ -536,14 +537,19 @@ function check(){let ok=true;const d=Object.fromEntries(new FormData(form));
  const rules={name:v=>v.trim()?"":"Enter your name.",email:v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)?"":"Enter a valid email address.",subject:v=>v.trim()?"":"Enter a subject.",message:v=>v.trim().length>=10?"":"Write at least 10 characters."};
  for(const k in rules){const m=rules[k](d[k]||"");form.elements[k].setAttribute("aria-invalid",!!m);form.querySelector('[data-for="'+k+'"]').textContent=m;if(m)ok=false}
  return ok?d:null}
-form.addEventListener("submit",e=>{e.preventDefault();stt.className="";stt.textContent="";
+form.addEventListener("submit",async e=>{e.preventDefault();stt.className="";stt.textContent="";
  const d=check();if(!d){form.querySelector('[aria-invalid="true"]')?.focus();return}
- if(!CONFIG.email){stt.className="status2 bad";stt.textContent="Sending is not set up yet. The site owner needs to add an email address to CONFIG.email.";return}
- send.disabled=true;sendTxt.innerHTML='<span class="spin"></span> Opening email';
- setTimeout(()=>{try{location.href="mailto:"+CONFIG.email+"?subject="+encodeURIComponent(d.subject)+"&body="+encodeURIComponent(d.message+"\n\nFrom: "+d.name+" ("+d.email+")");
-   stt.className="status2 ok";stt.textContent="Your email app should now open with the message ready. Press send there to finish.";form.reset()
-  }catch(x){stt.className="status2 bad";stt.textContent="Could not open your email app. Copy the address from the contact details and write to me directly."}
-  send.disabled=false;sendTxt.textContent="Send message"},700)});
+ send.disabled=true;sendTxt.innerHTML='<span class="spin"></span> Sending message';
+ const data=new FormData(form);data.set("_subject",d.subject);data.set("_replyto",d.email);
+ try{
+  const response=await fetch(FORM_ENDPOINT,{method:"POST",body:data,headers:{Accept:"application/json"}});
+  const result=await response.json();
+  if(!response.ok){stt.className="status2 bad";stt.textContent=result.errors?.map(error=>error.message).join(" ")||result.error||"Your message could not be sent. Please try again.";return}
+  stt.className="status2 ok";stt.textContent="Thanks for your message. It has been sent.";
+  form.reset()
+ }catch(error){
+  stt.className="status2 bad";stt.textContent="We couldn't confirm that your message was sent. Please try again or email me directly.";
+ }finally{send.disabled=false;sendTxt.textContent="Send message"}});
 
 /* progress, top bar, index, reveals */
 const prog=$("#prog"),tb=$("#topbar");
